@@ -38,7 +38,8 @@ import rikka.shizuku.Shizuku;
  * 设计约束（重要，改动前请先读 说明.md）：
  *  1. 本 APP 自身是普通应用（untrusted_app 域），无法直接访问 tracefs / 加载内核模块。
  *  2. 必须借助 Shizuku 以 shell(uid=2000) 身份执行命令，这正是 exploit 需要的上下文。
- *  3. 资产（230 个文件，约 32MB）全部打包在 app/src/main/assets 下，运行时解到
+ *  3. 资产由两部分组成：source/main/app/assets（随仓库提供）与 app/src/main/assets-extra
+ *     （自己放的 5 个二进制），Gradle 会把两者合并进 APK 的 assets。运行时统一解到
  *     getExternalFilesDir()/stage，再由 shell 复制到 /data/local/tmp/magic。
  *  4. 提权是「临时」的：重启后内核模块消失，需重新点击按钮。
  */
@@ -338,18 +339,26 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------ Shizuku 进程封装
 
     private Process shRead(String cmd, int timeoutSec) throws Exception {
-        Process p = sh(cmd);
+        // 读 stdout 必须一直读到 EOF，中途不能 waitFor，否则管道写满会死锁。
+        // 所以超时只能由设备端的 timeout 命令保证，不能靠 waitFor(timeout)。
+        Process p = shWithTimeout(cmd, timeoutSec);
         StringBuilder sb = new StringBuilder();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"))) {
             String l;
             while ((l = r.readLine()) != null) sb.append(l).append('\n');
         }
-        if (timeoutSec > 0) {
-            p.waitFor(timeoutSec, TimeUnit.SECONDS);
-        } else {
-            p.waitFor();
-        }
+        p.waitFor();   // 已读到 EOF，进程必然已退出
         return sb;
+    }
+
+    /** 用设备端 `timeout` 包一层；Android 的 toybox 自带该命令。 */
+    private Process shWithTimeout(String cmd, int timeoutSec) throws Exception {
+        if (timeoutSec <= 0) return sh(cmd);
+        return sh("timeout " + timeoutSec + " sh -c " + quote(cmd));
+    }
+
+    private static String quote(String s) {
+        return "'" + s.replace("'", "'\\''") + "'";
     }
 
     /**

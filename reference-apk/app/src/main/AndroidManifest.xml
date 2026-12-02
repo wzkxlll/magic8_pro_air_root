@@ -3,6 +3,12 @@
 
     <!-- Shizuku 授权用到的自定义权限（Shizuku 管理器侧声明） -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
+    <!--
+        本 App 自身不发起任何网络请求（全部代码里没有 socket / http 调用）。
+        保留 INTERNET 是为了与 Shizuku 官方示例保持一致；AIDL 调用走 binder，不需要它。
+        如果你的合规要求禁止联网权限，删掉本行后验证一次授权流程即可。
+    -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

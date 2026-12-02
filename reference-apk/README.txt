@@ -15,7 +15,7 @@ app/src/main/assets-extra/            需要你自己创建，放 4 个不随仓
 运行时资产从哪来
 ----------------
 assets 通过 sourceSets 指向 ../source/main/app/assets（230 个文件，随仓库提供），
-另外需要你手工放入 app/src/main/assets-extra/ 的 4 个文件：
+另外需要你手工创建 app/src/main/assets-extra/，放进下面 5 个文件：
 
   exploit-android-key-ptr    自己编译，见 source/binary-sources/98260-6.12/
   pc98260-su                 同上
