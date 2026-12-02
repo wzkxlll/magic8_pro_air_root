@@ -1,0 +1,26 @@
+// 参考工程根目录 build.gradle（Groovy DSL）
+// 目的：完全离线构建。不依赖任何远程仓库。
+buildscript {
+    repositories {
+        // 如果本机 Android Studio 已有 AGP 缓存，这三行足以命中缓存。
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.5.2'
+    }
+}
+
+allprojects {
+    repositories {
+        // 离线：只用本地 libs 目录里已经放好的 AAR/JAR（见 app/libs）。
+        // 这里保留 google()/mavenCentral() 仅为让 AGP 自身的传递依赖能在缓存命中时解析。
+        google()
+        mavenCentral()
+    }
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

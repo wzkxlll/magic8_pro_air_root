@@ -1,0 +1,50 @@
+备用方案：用数据线 + 电脑（不需要 APK）
+========================================
+
+本目录给两种场景用：
+  1. APK 还没做出来，想先验证这台设备能不能提权；
+  2. APK 跑不通，想用已知可用的 PC 路径做对照，判断问题出在资产还是 APP 逻辑。
+
+正式交付仍是 APK。
+
+包含
+----
+获取临时root.bat      双击运行（Windows）
+获取临时root.ps1      bat 实际调用的脚本
+
+**不含 adb**。请自行准备 platform-tools（Google 官方，Windows 版解压即用），
+把 adb.exe / AdbWinApi.dll / AdbWinUsbApi.dll 放到本目录，或把 adb 加进 PATH
+（脚本会自动回落到 PATH 里的 adb）。
+
+前提：设备上必须先有资产
+------------------------
+本脚本只负责"重跑提权链"，不负责部署资产。
+`/data/local/tmp/magic/run.sh` 不存在时，脚本会直接提示资产缺失。
+
+首次部署（在仓库根目录执行）：
+
+    adb shell "rm -rf /data/local/tmp/magic && mkdir -p /data/local/tmp/magic"
+    adb push source/main/app/assets/. /data/local/tmp/magic/
+    adb push reference-apk/app/src/main/assets-extra/. /data/local/tmp/magic/
+    adb shell "cd /data/local/tmp/magic && \
+        chmod 755 *.sh ko_patch addrcalc ksu_grant wait_helper cred_target \
+                   t64560_v36 t64560_cred forker kaslr_slide_61258 \
+                   ko-kernelsu.ko ksud_kernelsu.manager && \
+        chmod 755 98260/*.sh 98260-g142/exploit-android-key-ptr 98260-g142/pc98260-su && \
+        chmod 644 syms_*.txt"
+
+注意：
+  · Git Bash / MSYS 环境下路径会被改写，push 前加 MSYS2_ARG_CONV_EXCL='*'。
+  · assets-extra 的目录结构必须与 APK 内一致（顶层平铺，不要多套一层目录）。
+
+使用方法
+--------
+1. 手机开 USB 调试，插线，手机上点"允许调试"
+2. 双击 获取临时root.bat
+3. 等 30~90 秒，看到 uid=0 即成功
+
+限制（与 APK 完全相同）
+-----------------------
+· 重启后 root 消失，需要重跑
+· 每个 boot 只能跑一次；失败后必须重启，否则可能内核 panic
+· 约 1/5 概率 UAF 失手，脚本会提示重启后重试，属正常

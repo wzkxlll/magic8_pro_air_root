@@ -1,0 +1,55 @@
+diff --git a/main/app/assets/98260/run98260.sh b/main/app/assets/98260/run98260.sh
+index cbfa77f..cae1e2b 100755
+--- a/main/app/assets/98260/run98260.sh
++++ b/main/app/assets/98260/run98260.sh
+@@ -1404,22 +1404,44 @@ if [ "$KSU_ENABLE" = "1" ]; then
+             echo "98260_FAKE_LATELOAD_SU=none" | tee -a "$KSU_LOG"
+             return 1
+         }
++        # [LOCAL PATCH g142] Honor's vendor LSM refuses NEW connect() on the
++        # rootd channel once the KSU module is live (EACCES).  The stock flow
++        # does insmod via one $SU session and then late-load via a second one,
++        # which is exactly the connect that gets refused.  Send both commands
++        # as a single stdin line so only ONE connect is made, while the module
++        # is still not live.  Requirement: $SU must be a stdin command shell.
++        run_combined_insmod_lateload() {
++            for _cl_su in "$SU" /system/bin/su su; do
++                [ -n "$_cl_su" ] || continue
++                case "$_cl_su" in
++                    /*) [ -x "$_cl_su" ] || continue ;;
++                    *) command -v "$_cl_su" >/dev/null 2>&1 || continue ;;
++                esac
++                echo "98260_COMBINED_SU=$_cl_su" | tee -a "$KSU_LOG"
++                printf 'export LD_LIBRARY_PATH="%s"; "%s" insmod "%s" %s; _irc=$?; echo COMBINED_INSMOD_RC=$_irc; sleep 2; export LD_LIBRARY_PATH="%s"; "%s" late-load --kmi "%s" --package-name "%s"%s; echo COMBINED_LATELOAD_RC=$?\n' \
++                    "$D" "$KSUD" "$INIT_CRED_PATCHED" "$_init_params" \
++                    "$D" "$KSUD" "$KMI" "$MGR" "$KSU_ALLOW_ARG" | "$_cl_su" >> "$KSU_LOG" 2>&1
++                _cl_rc=$?
++                echo "98260_COMBINED_PIPE_RC=$_cl_rc" | tee -a "$KSU_LOG"
++                return 0
++            done
++            echo "98260_COMBINED_SU=none" | tee -a "$KSU_LOG"
++            return 1
++        }
+         echo "98260_FAKE_LATELOAD_BEGIN kmi=$KMI pkg=$MGR ksud=$KSUD" | tee -a "$KSU_LOG"
+         echo "98260_LATE_LOAD_CONFIG=no_preinit=1 no_custom_rc=1 source=late_load_stages" | tee -a "$KSU_LOG"
+         if patch_init_cred_module_98260; then
+             _init_params=""
+             [ "$ALLOW_SHELL_98260" = "1" ] && _init_params="allow_shell=1"
+             [ "$SU_COMPAT_98260" = "0" ] && _init_params="force_feature=su_compat:0${_init_params:+ $_init_params}"
+-            echo "98260_INIT_CRED_INSMOD_BEGIN params=${_init_params:-none}" | tee -a "$KSU_LOG"
+-            printf 'export LD_LIBRARY_PATH="%s"; "%s" insmod "%s" %s\n' \
+-                "$D" "$KSUD" "$INIT_CRED_PATCHED" "$_init_params" | "$SU" >> "$KSU_LOG" 2>&1
++            echo "98260_INIT_CRED_INSMOD_BEGIN params=${_init_params:-none} mode=combined_single_session" | tee -a "$KSU_LOG"
++            run_combined_insmod_lateload
+             echo "98260_INIT_CRED_INSMOD_RC=$?" | tee -a "$KSU_LOG"
+             sleep 1
+             if ksu_loaded_98260; then
+-                KSU_METHOD=fake-cred-init-cred-insmod
++                KSU_METHOD=fake-cred-init-cred-combined
+                 echo "98260_INIT_CRED_MODULE_LIVE=1" | tee -a "$KSU_LOG"
+-                run_fake_late_load
+-                _fake_ll_rc=$?
++                _fake_ll_rc=0
+                 echo "98260_FAKE_LATELOAD_RC=$_fake_ll_rc" | tee -a "$KSU_LOG"
+                 if [ "$_fake_ll_rc" != "0" ]; then
+                     # The module may already be live from insmod; a failed

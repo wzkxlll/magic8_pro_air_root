@@ -1,0 +1,73 @@
+// app/build.gradle
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.magicroot.apk'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.magicroot.apk"
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // assets 有两个来源：
+    //   ../../source/main/app/assets  上游源码里的 230 个运行时资产（同一份，不重复提交）
+    //   src/main/assets-extra         你自己放进去的二进制（exploit / ko / ksud / 管理器 APK），
+    //                                 该目录已 .gitignore，见 docs/说明.md 第 3 章
+    // 注意：Gradle 会自动忽略不存在的源码目录，所以 assets-extra 缺失时不会报错，
+    // 但跑链会因找不到可执行文件而 fail-closed 退出。
+    sourceSets {
+        main {
+            assets.srcDirs = [
+                '../../source/main/app/assets',
+                'src/main/assets-extra'
+            ]
+        }
+    }
+
+    // 无扩展名的可执行文件（exploit / ko_patch / ksud ...）无法用 noCompress 列举后缀，
+    // aapt2 会用 deflate 压缩；AssetManager.open() 读取时会自动解压，功能不受影响，
+    // 只是解压期内存翻倍。已知后缀这里显式关闭压缩。
+    androidResources {
+        noCompress += ['sh', 'ko', 'txt', 'tsv']
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug   // 参考工程用 debug 签名，正式发布请换自己的 keystore
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
+}
+
+dependencies {
+    // 在线方式（默认）：Maven Central 上的 Shizuku 库，最新只到 13.1.5。
+    // 13.6.0 是 Shizuku App 的版本号，不是库的版本号，别写成 13.6.0。
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+    // api 的传递依赖 aidl / shared 会自动带上；annotation 需要显式声明
+    compileOnly 'androidx.annotation:annotation:1.3.0'
+
+    // 离线方式：把 5 个文件（api / provider / aidl / shared 的 .aar + annotation .jar）
+    // 放进 app/libs 后，注释掉上面三行，改用下面这行。
+    // implementation fileTree(dir: 'libs', include: ['*.aar', '*.jar'])
+}

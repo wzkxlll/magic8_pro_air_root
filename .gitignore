@@ -1,0 +1,22 @@
+# 构建产物
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+
+# 运行时不入库（自行从上游获取，见 README「关于二进制」）
+reference-apk/app/src/main/assets-extra/
+reference-apk/app/libs/
+*.apk
+*.ko
+ksud*
+*.aar
+
+# 临时
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
